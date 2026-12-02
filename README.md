@@ -101,7 +101,7 @@ need one at a time.
 | Option | Fits if … | Requires |
 | --- | --- | --- |
 | 1. manual | you already have web space and want full control | `lftp`, credentials |
-| 2. GitHub Actions | a push should publish, without your machine | web space, repo secrets |
+| 2. GitHub Actions | you want to publish without your machine | web space, repo secrets |
 | 3. Netlify | you have no web space and like static hosting | Netlify account |
 
 ### Option 1 — manually via SFTP or FTP
@@ -145,8 +145,10 @@ scripts/deploy.sh --help
 
 ### Option 2 — automatically with GitHub Actions
 
-`.github/workflows/deploy.yml` runs on every push to `main` and on demand
-(`workflow_dispatch`). The run tests first, aborts on failing tests, then
+`.github/workflows/deploy.yml` runs only when started manually: Actions →
+Deploy → "Run workflow", or `gh workflow run deploy.yml`. To publish on every
+push to `main` instead, add a `push` trigger (the workflow file shows how).
+The run tests first, aborts on failing tests, then
 builds, caches `.cache/eleventy-img` between runs and uploads with the same
 `scripts/deploy.sh` as option 1.
 
@@ -165,8 +167,8 @@ Required are `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PASSWORD` (or
 `DEPLOY_SSH_KEY`) and `DEPLOY_PATH`. Optional: `DEPLOY_PROTOCOL` (default
 `sftp`), `DEPLOY_PORT`, `DEPLOY_DELETE`, `DEPLOY_TIMEOUT`.
 
-As long as no secrets are set, the workflow fails — that is intentional,
-because publishing without credentials cannot work.
+As long as no secrets are set, a run fails at the upload step — that is
+intentional, because publishing without credentials cannot work.
 
 ### Option 3 — Netlify
 

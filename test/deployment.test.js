@@ -177,6 +177,13 @@ test("workflow tests before deploying and caches the images", async () => {
   }
 });
 
+test("workflow only runs when started manually", async () => {
+  const text = await fs.readFile(`${root}.github/workflows/deploy.yml`, "utf8");
+  const triggers = text.split(/^on:\n/m)[1].split(/^\S/m)[0];
+  assert.match(triggers, /workflow_dispatch/);
+  assert.doesNotMatch(triggers, /^\s+push:/m);
+});
+
 test("workflow uses no third-party actions", async () => {
   const text = await fs.readFile(`${root}.github/workflows/deploy.yml`, "utf8");
   const used = [...text.matchAll(/uses:\s*(\S+)/g)].map((match) => match[1]);
