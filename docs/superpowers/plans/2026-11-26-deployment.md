@@ -1,36 +1,38 @@
-# Deployment und README — Umsetzungsplan
+# Deployment and README — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Die Galerie lässt sich auf drei dokumentierten Wegen veröffentlichen (manuell per `lftp`, automatisch per GitHub Actions, über Netlify) und die README erklärt Einstieg, Deployment, Repo-Sichtbarkeit und `noindex`.
+> **Note:** This plan was originally written in German and translated on 2026-12-02. Identifiers, messages and texts reflect the English codebase after that translation.
 
-**Architecture:** Ein einziges Shell-Skript `scripts/deploy.sh` spiegelt `_site` per `lftp` auf den Webspace und liest seine Konfiguration aus der Umgebung (`deploy.env` lokal, Repo-Secrets in Actions). Actions und Netlify rufen denselben Build auf; Netlify bekommt nur eine `netlify.toml`. Alle neuen Dateien werden durch `node --test`-Tests abgesichert, die Konfiguration, Vorlage und Workflow gegeneinander prüfen.
+**Goal:** The gallery can be published in three documented ways (manually via `lftp`, automatically via GitHub Actions, via Netlify), and the README explains onboarding, deployment, repo visibility and `noindex`.
 
-**Tech Stack:** Bash 3.2+ (macOS-Systemstand), `lftp` ≥ 4.9, Eleventy 3 (bestehend), `node --test` (bestehend), GitHub Actions, Netlify.
+**Architecture:** A single shell script `scripts/deploy.sh` mirrors `_site` to the web space via `lftp` and reads its configuration from the environment (`deploy.env` locally, repo secrets in Actions). Actions and Netlify run the same build; Netlify only gets a `netlify.toml`. All new files are covered by `node --test` tests that check configuration, template and workflow against each other.
+
+**Tech Stack:** Bash 3.2+ (macOS system version), `lftp` ≥ 4.9, Eleventy 3 (existing), `node --test` (existing), GitHub Actions, Netlify.
 
 **Spec:** `docs/superpowers/specs/2026-11-26-deployment-design.md`
 
 ## Global Constraints
 
-- Node ≥ 20; Tests laufen mit `npm test` = `node --test "test/**/*.test.js"` (neue Dateien werden automatisch erfasst)
-- `noindex` bleibt unverändert: `src/_includes/base.njk` und `src/robots.txt` und deren Tests in `test/build.test.js` werden **nicht** angefasst
-- Kein Fremdwerkzeug außer `lftp`; in Actions nur `actions/checkout`, `actions/setup-node`, `actions/cache`
-- Zugangsdaten nie im Repo, nie in Logs, nie als Kommandozeilenargument
-- `DEPLOY_DELETE` ist standardmäßig `0`; Löschen nur bei explizitem `1`
-- Repo ist öffentlich; Lizenz ISC (wie `package.json`), Rechteinhaber „Joachim Kliemann", Jahr 2026
-- Dokumentation und Commit-Nachrichten auf Deutsch, Commit-Stil wie bisher (`feat:`, `docs:`, `chore:`, `test:`)
+- Node ≥ 20; tests run with `npm test` = `node --test "test/**/*.test.js"` (new files are picked up automatically)
+- `noindex` stays unchanged: `src/_includes/base.njk` and `src/robots.txt` and their tests in `test/build.test.js` are **not** touched
+- No third-party tool besides `lftp`; in Actions only `actions/checkout`, `actions/setup-node`, `actions/cache`
+- Credentials never in the repo, never in logs, never as a command-line argument
+- `DEPLOY_DELETE` defaults to `0`; deleting only with an explicit `1`
+- The repo is public; license ISC (as in `package.json`), copyright holder "Joachim Kliemann", year 2026
+- Documentation and commit messages in English, commit style as before (`feat:`, `docs:`, `chore:`, `test:`)
 
 ## Review Focus
 
-- **Passwort im Klartext**: in `--print-config`, in Fehlermeldungen und im Actions-Log. Erwartet: es erscheint nirgends, auch nicht maskiert-verkürzt.
-- **`mirror --delete` mit falschem `DEPLOY_PATH`**: löscht fremde Dateien auf dem Webspace. Erwartet: `--delete` nur bei `DEPLOY_DELETE=1`.
-- **Vorrang der Konfiguration**: in Actions stehen Zugangsdaten als Umgebungsvariablen, lokal in `deploy.env`. Erwartet: eine gesetzte Umgebungsvariable wird von `deploy.env` nicht überschrieben.
-- **Pfade mit Leerzeichen oder Umlauten** in `DEPLOY_PATH`/`DEPLOY_SOURCE`. Erwartet: korrekt gequotet, kein Wortbruch.
-- **Fehlendes `lftp`**: Erwartet: eine Meldung mit Installationshinweis, kein `command not found` aus dem Nichts.
+- **Password in plain text**: in `--print-config`, in error messages and in the Actions log. Expected: it appears nowhere, not even masked-truncated.
+- **`mirror --delete` with a wrong `DEPLOY_PATH`**: deletes unrelated files on the web space. Expected: `--delete` only with `DEPLOY_DELETE=1`.
+- **Configuration precedence**: in Actions the credentials are environment variables, locally they are in `deploy.env`. Expected: a set environment variable is not overridden by `deploy.env`.
+- **Paths with spaces or umlauts** in `DEPLOY_PATH`/`DEPLOY_SOURCE`. Expected: quoted correctly, no word splitting.
+- **Missing `lftp`**: Expected: a message with an installation hint, not a `command not found` out of nowhere.
 
 ---
 
-### Task 1: Konfigurationsvorlage und Schutz der Zugangsdaten
+### Task 1: Configuration template and protecting the credentials
 
 **Files:**
 - Create: `deploy.env.example`
@@ -38,7 +40,7 @@
 - Test: `test/deployment.test.js`
 
 **Interfaces:**
-- Produces: `deploy.env.example` mit genau diesen Schlüsseln (Reihenfolge so, Kommentare mit `#`): `DEPLOY_PROTOCOL`, `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_USER`, `DEPLOY_PASSWORD`, `DEPLOY_PATH`, `DEPLOY_SOURCE`, `DEPLOY_DELETE`, `DEPLOY_SSH_KEY`, `DEPLOY_ENV_FILE`
+- Produces: `deploy.env.example` with exactly these keys (in this order, comments with `#`): `DEPLOY_PROTOCOL`, `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_USER`, `DEPLOY_PASSWORD`, `DEPLOY_PATH`, `DEPLOY_SOURCE`, `DEPLOY_DELETE`, `DEPLOY_SSH_KEY`, `DEPLOY_ENV_FILE`
 
 - [ ] **Step 1: Write the failing test**
 
@@ -51,60 +53,60 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
-const wurzel = new URL("..", import.meta.url).pathname;
+const root = new URL("..", import.meta.url).pathname;
 
-export const schluesselAusVorlage = async () => {
-  const text = await fs.readFile(`${wurzel}deploy.env.example`, "utf8");
+export const keysFromTemplate = async () => {
+  const text = await fs.readFile(`${root}deploy.env.example`, "utf8");
   return text
     .split("\n")
-    .filter((zeile) => zeile.trim() && !zeile.trimStart().startsWith("#"))
-    .map((zeile) => zeile.split("=")[0].trim());
+    .filter((line) => line.trim() && !line.trimStart().startsWith("#"))
+    .map((line) => line.split("=")[0].trim());
 };
 
-test("deploy.env.example nennt alle neun Einstellungen", async () => {
-  assert.deepEqual(await schluesselAusVorlage(), [
+test("deploy.env.example lists all ten settings", async () => {
+  assert.deepEqual(await keysFromTemplate(), [
     "DEPLOY_PROTOCOL", "DEPLOY_HOST", "DEPLOY_PORT", "DEPLOY_USER",
     "DEPLOY_PASSWORD", "DEPLOY_PATH", "DEPLOY_SOURCE", "DEPLOY_DELETE",
     "DEPLOY_SSH_KEY", "DEPLOY_ENV_FILE",
   ]);
 });
 
-test("deploy.env ist ignoriert, deploy.env.example nicht", async () => {
-  const ignoriert = await run("git", ["check-ignore", "--no-index", "-q", "deploy.env"])
+test("deploy.env is ignored, deploy.env.example is not", async () => {
+  const ignored = await run("git", ["check-ignore", "--no-index", "-q", "deploy.env"])
     .then(() => true, () => false);
-  const vorlage = await run("git", ["check-ignore", "--no-index", "-q", "deploy.env.example"])
+  const template = await run("git", ["check-ignore", "--no-index", "-q", "deploy.env.example"])
     .then(() => true, () => false);
-  assert.equal(ignoriert, true);
-  assert.equal(vorlage, false);
+  assert.equal(ignored, true);
+  assert.equal(template, false);
 });
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `npm test`
-Expected: FAIL — `ENOENT: deploy.env.example` und `assert.equal(ignoriert, true)` schlägt fehl.
+Expected: FAIL — `ENOENT: deploy.env.example` and `assert.equal(ignored, true)` fails.
 
-- [ ] **Step 3: Create `deploy.env.example` und `.gitignore`-Eintrag**
+- [ ] **Step 3: Create `deploy.env.example` and the `.gitignore` entry**
 
-Vorlage mit Kommentarzeilen, die jede Einstellung in einem Satz erklärt (Protokoll `sftp|ftp|ftps`, Port leer = 22 bzw. 21, `DEPLOY_PATH` als Zielordner auf dem Server, `DEPLOY_SOURCE=_site`, `DEPLOY_DELETE=0` mit Warnung, `DEPLOY_SSH_KEY` leer = Passwort, `DEPLOY_ENV_FILE` leer = `./deploy.env`). Werte: `DEPLOY_PROTOCOL=sftp`, `DEPLOY_HOST=`, `DEPLOY_PORT=`, `DEPLOY_USER=`, `DEPLOY_PASSWORD=`, `DEPLOY_PATH=`, `DEPLOY_SOURCE=_site`, `DEPLOY_DELETE=0`, `DEPLOY_SSH_KEY=`, `DEPLOY_ENV_FILE=`.
+Template with comment lines that explain each setting in one sentence (protocol `sftp|ftp|ftps`, empty port = 22 or 21, `DEPLOY_PATH` as the target folder on the server, `DEPLOY_SOURCE=_site`, `DEPLOY_DELETE=0` with a warning, empty `DEPLOY_SSH_KEY` = password, empty `DEPLOY_ENV_FILE` = `./deploy.env`). Values: `DEPLOY_PROTOCOL=sftp`, `DEPLOY_HOST=`, `DEPLOY_PORT=`, `DEPLOY_USER=`, `DEPLOY_PASSWORD=`, `DEPLOY_PATH=`, `DEPLOY_SOURCE=_site`, `DEPLOY_DELETE=0`, `DEPLOY_SSH_KEY=`, `DEPLOY_ENV_FILE=`.
 
-In `.gitignore` ergänzen:
+Add to `.gitignore`:
 
 ```
-# echte Zugangsdaten
+# real credentials
 deploy.env
 ```
 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `npm test`
-Expected: PASS, 39 Tests (37 alte + 2 neue).
+Expected: PASS, 39 tests (37 old + 2 new).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add deploy.env.example .gitignore test/deployment.test.js
-git commit -m "feat: Deploy-Konfigurationsvorlage und ignorierte deploy.env"
+git commit -m "feat: deploy configuration template and ignored deploy.env"
 ```
 
 ---
@@ -113,90 +115,90 @@ git commit -m "feat: Deploy-Konfigurationsvorlage und ignorierte deploy.env"
 
 **Files:**
 - Create: `scripts/deploy.sh`
-- Modify: `package.json` (Skripte `deploy`, `deploy:dry`)
+- Modify: `package.json` (scripts `deploy`, `deploy:dry`)
 - Test: `test/deployment.test.js`
 
 **Interfaces:**
-- Consumes: Schlüssel aus Task 1
-- Produces: `scripts/deploy.sh [--dry-run] [--print-config] [--help]`, Exit 0 bei Erfolg, 1 bei Konfigurationsfehler, Exit-Code von `lftp` bei Übertragungsfehler. `LFTP_BIN` überschreibt den Programmnamen (Standard `lftp`, nur zum Testen). `npm run deploy`, `npm run deploy:dry`. `--print-config` gibt die aufgelöste Konfiguration **und** die geplante `lftp`-Kommandozeile aus, ohne sie auszuführen.
+- Consumes: keys from Task 1
+- Produces: `scripts/deploy.sh [--dry-run] [--print-config] [--help]`, exit 0 on success, 1 on configuration errors, `lftp`'s exit code on transfer errors. `LFTP_BIN` overrides the program name (default `lftp`, for testing only). `npm run deploy`, `npm run deploy:dry`. `--print-config` prints the resolved configuration **and** the planned `lftp` command line without running it.
 
 - [ ] **Step 1: Write the failing test**
 
 ```js
-const skript = `${wurzel}scripts/deploy.sh`;
+const script = `${root}scripts/deploy.sh`;
 
-test("deploy.sh ist ausführbar und syntaktisch gültig", async () => {
-  const { mode } = await fs.stat(skript);
+test("deploy.sh is executable and syntactically valid", async () => {
+  const { mode } = await fs.stat(script);
   assert.notEqual(mode & 0o111, 0);
-  await run("bash", ["-n", skript]); // wirft bei Syntaxfehlern
+  await run("bash", ["-n", script]); // throws on syntax errors
 });
 
-test("deploy.sh liest keine Einstellung, die in der Vorlage fehlt", async () => {
-  const text = await fs.readFile(skript, "utf8");
-  const benutzt = [...new Set([...text.matchAll(/\$\{?(DEPLOY_[A-Z_]+)/g)].map((m) => m[1]))];
-  assert.deepEqual(benutzt.sort(), (await schluesselAusVorlage()).sort());
+test("deploy.sh reads no setting that is missing from the template", async () => {
+  const text = await fs.readFile(script, "utf8");
+  const used = [...new Set([...text.matchAll(/\$\{?(DEPLOY_[A-Z_]+)/g)].map((m) => m[1]))];
+  assert.deepEqual(used.sort(), (await keysFromTemplate()).sort());
 });
 
-test("fehlende Pflichtangabe bricht mit klarer Meldung ab", async () => {
-  const fehler = await run(skript, [], {
+test("a missing required setting aborts with a clear message", async () => {
+  const error = await run(script, [], {
     env: { PATH: process.env.PATH, DEPLOY_ENV_FILE: "/dev/null" },
   }).then(() => null, (e) => e);
-  assert.notEqual(fehler, null);
-  assert.match(fehler.stderr, /DEPLOY_HOST/);
-  assert.match(fehler.stderr, /fehlt/);
+  assert.notEqual(error, null);
+  assert.match(error.stderr, /DEPLOY_HOST/);
+  assert.match(error.stderr, /is missing/);
 });
 
-test("unbekanntes Protokoll wird benannt", async () => {
-  const fehler = await run(skript, [], {
-    env: { ...nurPflicht(), DEPLOY_ENV_FILE: "/dev/null", DEPLOY_PROTOCOL: "gopher" },
+test("an unknown protocol is named", async () => {
+  const error = await run(script, [], {
+    env: { ...requiredOnly(), DEPLOY_ENV_FILE: "/dev/null", DEPLOY_PROTOCOL: "gopher" },
   }).then(() => null, (e) => e);
-  assert.match(fehler.stderr, /gopher/);
-  assert.match(fehler.stderr, /sftp/);
+  assert.match(error.stderr, /gopher/);
+  assert.match(error.stderr, /sftp/);
 });
 
-test("Umgebungsvariable schlägt deploy.env, Passwort wird nie ausgegeben", async () => {
-  const datei = `${await fs.mkdtemp("/tmp/deploy-")}/env`;
-  await fs.writeFile(datei, "DEPLOY_HOST=aus-der-datei\nDEPLOY_PASSWORD=aus-der-datei\n");
-  const { stdout } = await run(skript, ["--print-config"], {
-    env: { ...nurPflicht(), DEPLOY_ENV_FILE: datei, DEPLOY_HOST: "aus-der-umgebung" },
+test("environment variable beats deploy.env, password is never printed", async () => {
+  const file = `${await fs.mkdtemp("/tmp/deploy-")}/env`;
+  await fs.writeFile(file, "DEPLOY_HOST=from-file\nDEPLOY_PASSWORD=from-file\n");
+  const { stdout } = await run(script, ["--print-config"], {
+    env: { ...requiredOnly(), DEPLOY_ENV_FILE: file, DEPLOY_HOST: "from-environment" },
   });
-  assert.match(stdout, /aus-der-umgebung/);
-  assert.doesNotMatch(stdout, /aus-der-datei/);
+  assert.match(stdout, /from-environment/);
+  assert.doesNotMatch(stdout, /from-file/);
   assert.match(stdout, /DEPLOY_PASSWORD=\*\*\*/);
-  assert.doesNotMatch(stdout, /geheim/);
+  assert.doesNotMatch(stdout, /secret/);
 });
 
-test("Pfad mit Leerzeichen bleibt ein Argument", async () => {
-  const { stdout } = await run(skript, ["--print-config"], {
-    env: { ...nurPflicht(), DEPLOY_ENV_FILE: "/dev/null", DEPLOY_PATH: "/htdocs/Meine Fotos" },
+test("a path with spaces stays one argument", async () => {
+  const { stdout } = await run(script, ["--print-config"], {
+    env: { ...requiredOnly(), DEPLOY_ENV_FILE: "/dev/null", DEPLOY_PATH: "/htdocs/My Photos" },
   });
-  assert.match(stdout, /DEPLOY_PATH="\/htdocs\/Meine Fotos"/);
+  assert.match(stdout, /DEPLOY_PATH="\/htdocs\/My Photos"/);
 });
 
-test("lftp wird benannt, wenn es fehlt", async () => {
-  const fehler = await run(skript, [], {
-    env: { ...nurPflicht(), DEPLOY_ENV_FILE: "/dev/null", LFTP_BIN: "/nicht/vorhanden/lftp" },
+test("lftp is named when it is missing", async () => {
+  const error = await run(script, [], {
+    env: { ...requiredOnly(), DEPLOY_ENV_FILE: "/dev/null", LFTP_BIN: "/does/not/exist/lftp" },
   }).then(() => null, (e) => e);
-  assert.match(fehler.stderr, /lftp fehlt/);
-  assert.match(fehler.stderr, /brew install lftp/);
+  assert.match(error.stderr, /lftp is missing/);
+  assert.match(error.stderr, /brew install lftp/);
 });
 
-test("--dry-run löscht nichts und nennt den Trockenlauf", async () => {
-  const ohne = await run(skript, ["--print-config"], {
-    env: { ...nurPflicht(), DEPLOY_ENV_FILE: "/dev/null" },
+test("--dry-run deletes nothing and mentions the dry run", async () => {
+  const without = await run(script, ["--print-config"], {
+    env: { ...requiredOnly(), DEPLOY_ENV_FILE: "/dev/null" },
   }).then((r) => r.stdout);
-  assert.doesNotMatch(ohne, /--delete/);
+  assert.doesNotMatch(without, /--delete/);
 
-  const mit = await run(skript, ["--dry-run", "--print-config"], {
-    env: { ...nurPflicht(), DEPLOY_ENV_FILE: "/dev/null", DEPLOY_DELETE: "1" },
+  const withDelete = await run(script, ["--dry-run", "--print-config"], {
+    env: { ...requiredOnly(), DEPLOY_ENV_FILE: "/dev/null", DEPLOY_DELETE: "1" },
   }).then((r) => r.stdout);
-  assert.match(mit, /Trockenlauf/);
-  assert.match(mit, /--dry-run/);
-  assert.match(mit, /--delete/);
+  assert.match(withDelete, /Dry run/);
+  assert.match(withDelete, /--dry-run/);
+  assert.match(withDelete, /--delete/);
 });
 ```
 
-`nurPflicht()` ist ein Helfer im Testfile: `{ PATH: process.env.PATH, DEPLOY_HOST: "beispiel.test", DEPLOY_USER: "u", DEPLOY_PASSWORD: "geheim", DEPLOY_PATH: "/htdocs/galerie" }`.
+`requiredOnly()` is a helper in the test file: `{ PATH: process.env.PATH, DEPLOY_HOST: "example.test", DEPLOY_USER: "u", DEPLOY_PASSWORD: "secret", DEPLOY_PATH: "/htdocs/gallery" }`.
 
 - [ ] **Step 2: Run test to verify it fails**
 
@@ -205,58 +207,58 @@ Expected: FAIL — `ENOENT: scripts/deploy.sh`.
 
 - [ ] **Step 3: Implement `scripts/deploy.sh`**
 
-`#!/usr/bin/env bash`, `set -u` (kein `-e`, damit eigene Fehlermeldungen greifen), `IFS` unverändert. Aufbau:
+`#!/usr/bin/env bash`, `set -u` (no `-e`, so our own error messages take effect), `IFS` unchanged. Structure:
 
 ```bash
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 ENV_FILE=${DEPLOY_ENV_FILE:-$REPO_ROOT/deploy.env}
-TROCKENLAUF=0; NUR_CONFIG=0
-# --dry-run / --print-config / --help auswerten, Unbekanntes -> usage + exit 1
+DRY_RUN=0; CONFIG_ONLY=0
+# parse --dry-run / --print-config / --help, anything unknown -> usage + exit 1
 
-# deploy.env laden, ohne gesetzte Variablen zu überschreiben:
-while IFS='=' read -r key wert; do
+# load deploy.env without overriding variables that are already set:
+while IFS='=' read -r key value; do
   case "$key" in ''|\#*) continue;; esac
-  [ -n "${!key+x}" ] || export "$key=$wert"
-done < "$ENV_FILE"   # nur wenn -f "$ENV_FILE"
+  [ -n "${!key+x}" ] || export "$key=$value"
+done < "$ENV_FILE"   # only if -f "$ENV_FILE"
 
-# Pflicht prüfen: DEPLOY_HOST, DEPLOY_USER, DEPLOY_PATH; DEPLOY_PASSWORD nur,
-# wenn DEPLOY_SSH_KEY leer ist. Meldung: "deploy.sh: DEPLOY_HOST fehlt (deploy.env oder Umgebung)."
-# Protokoll prüfen: sftp|ftp|ftps, sonst "unbekanntes Protokoll: gopher (erlaubt: sftp, ftp, ftps)"
-# DEPLOY_SOURCE relativ zu REPO_ROOT auflösen, Verzeichnis muss existieren
-# Port: DEPLOY_PORT oder 22 bei sftp, 21 sonst
-# --print-config: jede Variable ausgeben, DEPLOY_PASSWORD immer als ***
-#   Format: DEPLOY_PATH="/htdocs/Meine Fotos" (in Anführungszeichen)
-#   danach die geplante lftp-Kommandozeile, maskiert und nur zur Ansicht
-# --print-config beendet mit exit 0 vor jedem Netzzugriff
+# check required: DEPLOY_HOST, DEPLOY_USER, DEPLOY_PATH; DEPLOY_PASSWORD only
+# if DEPLOY_SSH_KEY is empty. Message: "deploy.sh: DEPLOY_HOST is missing (deploy.env or environment)."
+# check protocol: sftp|ftp|ftps, otherwise "unknown protocol: gopher (allowed: sftp, ftp, ftps)"
+# resolve DEPLOY_SOURCE relative to REPO_ROOT, the directory must exist
+# port: DEPLOY_PORT, or 22 for sftp, 21 otherwise
+# --print-config: print every variable, DEPLOY_PASSWORD always as ***
+#   format: DEPLOY_PATH="/htdocs/My Photos" (in quotes)
+#   then the planned lftp command line, masked and for display only
+# --print-config exits with 0 before any network access
 ```
 
-Übertragung (nur ohne `--print-config`):
+Transfer (only without `--print-config`):
 
 ```bash
 LFTP=${LFTP_BIN:-lftp}
-command -v "$LFTP" >/dev/null || { echo "deploy.sh: lftp fehlt. macOS: brew install lftp, Debian/Ubuntu: apt-get install lftp" >&2; exit 1; }
+command -v "$LFTP" >/dev/null || { echo "deploy.sh: lftp is missing. macOS: brew install lftp, Debian/Ubuntu: apt-get install lftp" >&2; exit 1; }
 
 url="$DEPLOY_PROTOCOL://$DEPLOY_HOST:$PORT$DEPLOY_PATH"
-hinweis=""
-[ "$TROCKENLAUF" = 1 ] && hinweis=" (Trockenlauf)"
-echo "deploy.sh: lädt $DEPLOY_SOURCE nach $url$hinweis"
+note=""
+[ "$DRY_RUN" = 1 ] && note=" (dry run)"
+echo "deploy.sh: uploading $DEPLOY_SOURCE to $url$note"
 
 opts=(--reverse --parallel=4 --verbose=1 --no-perms --exclude-glob=.DS_Store)
 [ "${DEPLOY_DELETE:-0}" = "1" ] && opts+=(--delete)
-[ "$TROCKENLAUF" = "1" ] && opts+=(--dry-run)
+[ "$DRY_RUN" = "1" ] && opts+=(--dry-run)
 
-befehle="set cmd:fail-exit yes; set net:max-retries 1;"
-[ -n "${DEPLOY_SSH_KEY:-}" ] && befehle+=" set sftp:connect-program \"ssh -a -x -i $DEPLOY_SSH_KEY\";"
-befehle+=" mirror ${opts[*]} \"$DEPLOY_SOURCE\" .; bye"
+commands="set cmd:fail-exit yes; set net:max-retries 1;"
+[ -n "${DEPLOY_SSH_KEY:-}" ] && commands+=" set sftp:connect-program \"ssh -a -x -i $DEPLOY_SSH_KEY\";"
+commands+=" mirror ${opts[*]} \"$DEPLOY_SOURCE\" .; bye"
 
 if [ -n "${DEPLOY_PASSWORD:-}" ]; then
-  LFTP_PASSWORD="$DEPLOY_PASSWORD" "$LFTP" --env-password -u "$DEPLOY_USER" "$url" -e "$befehle"
+  LFTP_PASSWORD="$DEPLOY_PASSWORD" "$LFTP" --env-password -u "$DEPLOY_USER" "$url" -e "$commands"
 else
-  "$LFTP" -u "$DEPLOY_USER" "$url" -e "$befehle"   # Key-Auth, lftp fragt kein Passwort
+  "$LFTP" -u "$DEPLOY_USER" "$url" -e "$commands"   # key auth, lftp asks for no password
 fi
 ```
 
-`--print-config` gibt dieselben Werte und `befehle` aus (Passwort maskiert) und endet vorher. Kein `-e`-Kommandozeilenpasswort, kein Passwort in `ps`, `--no-perms` wegen Shared Hosting, `set cmd:fail-exit yes` treibt den Exit-Code.
+`--print-config` prints the same values and `commands` (password masked) and exits before. No password on the `-e` command line, no password in `ps`, `--no-perms` because of shared hosting, `set cmd:fail-exit yes` drives the exit code.
 
 `package.json`:
 
@@ -268,62 +270,62 @@ fi
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `chmod +x scripts/deploy.sh && npm test`
-Expected: PASS, 47 Tests.
+Expected: PASS, 47 tests.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add scripts/deploy.sh package.json test/deployment.test.js
-git commit -m "feat: Deploy-Skript für SFTP, FTP und FTPS"
+git commit -m "feat: deploy script for SFTP, FTP and FTPS"
 ```
 
 ---
 
-### Task 3: Skript gegen echtes `lftp` prüfen
+### Task 3: Check the script against real `lftp`
 
-**Files:** keine neuen; ggf. Korrektur in `scripts/deploy.sh`
+**Files:** none new; corrections in `scripts/deploy.sh` if needed
 
 **Interfaces:**
-- Consumes: `scripts/deploy.sh` aus Task 2
+- Consumes: `scripts/deploy.sh` from Task 2
 
-- [ ] **Step 1: `lftp` installieren**
+- [ ] **Step 1: Install `lftp`**
 
-Run: `brew install lftp` (einmalig, ca. 5 MB; Alternative ohne Installation: Task 3 überspringen und im Abschlussbericht vermerken, dass der echte Upload ungeprüft ist)
+Run: `brew install lftp` (once, about 5 MB; alternative without installing: skip Task 3 and note in the final report that the real upload is unverified)
 
-- [ ] **Step 2: Optionen bestätigen**
+- [ ] **Step 2: Confirm the options**
 
 Run: `lftp -c 'help mirror'`
-Expected: Liste enthält `--parallel`, `--no-perms`, `--delete`, `--dry-run`, `--exclude-glob`. Fehlt eine Option, Skript und Test an die tatsächlich vorhandene Option anpassen (`--dry-run` ggf. durch `--dry-run`-Ersatz ersetzen: Trockenlauf dann über `lftp`s `mirror --dry-run`-Entsprechung oder Ausgabe der Kommandozeile, statt sie auszuführen).
+Expected: the list contains `--parallel`, `--no-perms`, `--delete`, `--dry-run`, `--exclude-glob`. If an option is missing, adapt the script and test to the option that actually exists (if `--dry-run` is missing, implement the dry run via `lftp`'s equivalent of `mirror --dry-run`, or by printing the command line instead of running it).
 
-- [ ] **Step 3: Trockenlauf gegen einen toten Host**
+- [ ] **Step 3: Dry run against a dead host**
 
 Run: `DEPLOY_ENV_FILE=/dev/null DEPLOY_HOST=127.0.0.1 DEPLOY_PORT=1 DEPLOY_USER=u DEPLOY_PASSWORD=p DEPLOY_PATH=/x scripts/deploy.sh --dry-run`
-Expected: Verbindungsfehler („Connection refused" o. ä.), Exit ≠ 0, **kein** „unknown option", kein `p` im output.
+Expected: connection error ("Connection refused" or similar), exit ≠ 0, **no** "unknown option", no `p` in the output.
 
-- [ ] **Step 4: Commit (nur falls Korrekturen nötig waren)**
+- [ ] **Step 4: Commit (only if corrections were needed)**
 
 ```bash
 git add scripts/deploy.sh test/deployment.test.js
-git commit -m "fix: Deploy-Skript an lftp-Optionen angepasst"
+git commit -m "fix: adapt deploy script to lftp options"
 ```
 
 ---
 
-### Task 4: GitHub-Actions-Workflow
+### Task 4: GitHub Actions workflow
 
 **Files:**
 - Create: `.github/workflows/deploy.yml`
 - Test: `test/deployment.test.js`
 
 **Interfaces:**
-- Consumes: `scripts/deploy.sh`, `npm test`, `npm run build`, Secrets `DEPLOY_PROTOCOL`, `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_USER`, `DEPLOY_PASSWORD`, `DEPLOY_PATH`, `DEPLOY_DELETE`, `DEPLOY_SSH_KEY`
-- Produces: Workflow „Veröffentlichen" bei Push auf `main` und `workflow_dispatch`
+- Consumes: `scripts/deploy.sh`, `npm test`, `npm run build`, secrets `DEPLOY_PROTOCOL`, `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_USER`, `DEPLOY_PASSWORD`, `DEPLOY_PATH`, `DEPLOY_DELETE`, `DEPLOY_SSH_KEY`
+- Produces: workflow "Deploy" on push to `main` and `workflow_dispatch`
 
 - [ ] **Step 1: Write the failing test**
 
 ```js
-test("Workflow testet vor dem Veröffentlichen", async () => {
-  const text = await fs.readFile(`${wurzel}.github/workflows/deploy.yml`, "utf8");
+test("workflow tests before deploying", async () => {
+  const text = await fs.readFile(`${root}.github/workflows/deploy.yml`, "utf8");
   assert.ok(text.indexOf("npm test") < text.indexOf("scripts/deploy.sh"));
   assert.ok(text.indexOf("actions/cache") < text.indexOf("npm run build"));
   for (const name of ["DEPLOY_HOST", "DEPLOY_USER", "DEPLOY_PASSWORD", "DEPLOY_PATH"]) {
@@ -331,11 +333,11 @@ test("Workflow testet vor dem Veröffentlichen", async () => {
   }
 });
 
-test("Workflow nutzt keine Actions von Dritten", async () => {
-  const text = await fs.readFile(`${wurzel}.github/workflows/deploy.yml`, "utf8");
-  const genutzt = [...text.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]);
-  assert.ok(genutzt.length > 0);
-  for (const aktion of genutzt) assert.match(aktion, /^actions\/(checkout|setup-node|cache)@v4$/);
+test("workflow uses no third-party actions", async () => {
+  const text = await fs.readFile(`${root}.github/workflows/deploy.yml`, "utf8");
+  const used = [...text.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]);
+  assert.ok(used.length > 0);
+  for (const action of used) assert.match(action, /^actions\/(checkout|setup-node|cache)@v4$/);
 });
 ```
 
@@ -346,36 +348,36 @@ Expected: FAIL — `ENOENT: .github/workflows/deploy.yml`.
 
 - [ ] **Step 3: Create `.github/workflows/deploy.yml`**
 
-Schritte in dieser Reihenfolge: `checkout` → `setup-node` (`node-version: 22`, `cache: npm`) → `npm ci` → `npm test` → `actions/cache` (`path: .cache/eleventy-img`, `key: eleventy-img-${{ runner.os }}-${{ hashFiles('src/photos/**') }}`, `restore-keys: eleventy-img-${{ runner.os }}-`) → `npm run build` → `sudo apt-get update && sudo apt-get install -y lftp` → `./scripts/deploy.sh` mit `env:` aus den Secrets. Dazu `on: push: branches: [main]` und `workflow_dispatch`, `permissions: contents: read`, `concurrency: group: deploy, cancel-in-progress: false`. `DEPLOY_PORT`, `DEPLOY_SSH_KEY`, `DEPLOY_DELETE` optional mit `${{ secrets.X }}` (leer ist erlaubt).
+Steps in this order: `checkout` → `setup-node` (`node-version: 22`, `cache: npm`) → `npm ci` → `npm test` → `actions/cache` (`path: .cache/eleventy-img`, `key: eleventy-img-${{ runner.os }}-${{ hashFiles('src/photos/**') }}`, `restore-keys: eleventy-img-${{ runner.os }}-`) → `npm run build` → `sudo apt-get update && sudo apt-get install -y lftp` → `./scripts/deploy.sh` with `env:` from the secrets. Plus `on: push: branches: [main]` and `workflow_dispatch`, `permissions: contents: read`, `concurrency: group: deploy, cancel-in-progress: false`. `DEPLOY_PORT`, `DEPLOY_SSH_KEY`, `DEPLOY_DELETE` optional via `${{ secrets.X }}` (empty is allowed).
 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `npm test`
-Expected: PASS, 49 Tests.
+Expected: PASS, 49 tests.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add .github/workflows/deploy.yml test/deployment.test.js
-git commit -m "feat: GitHub-Actions-Workflow zum Veröffentlichen"
+git commit -m "feat: GitHub Actions workflow for deploying"
 ```
 
 ---
 
-### Task 5: Netlify-Konfiguration
+### Task 5: Netlify configuration
 
 **Files:**
 - Create: `netlify.toml`
 - Test: `test/deployment.test.js`
 
 **Interfaces:**
-- Produces: `netlify.toml` mit `[build] command = "npm run build"`, `publish = "_site"`, `[build.environment] NODE_VERSION = "22"`
+- Produces: `netlify.toml` with `[build] command = "npm run build"`, `publish = "_site"`, `[build.environment] NODE_VERSION = "22"`
 
 - [ ] **Step 1: Write the failing test**
 
 ```js
-test("netlify.toml baut mit npm run build und veröffentlicht _site", async () => {
-  const text = await fs.readFile(`${wurzel}netlify.toml`, "utf8");
+test("netlify.toml builds with npm run build and publishes _site", async () => {
+  const text = await fs.readFile(`${root}netlify.toml`, "utf8");
   assert.match(text, /command\s*=\s*"npm run build"/);
   assert.match(text, /publish\s*=\s*"_site"/);
 });
@@ -388,37 +390,37 @@ Expected: FAIL — `ENOENT: netlify.toml`.
 
 - [ ] **Step 3: Create `netlify.toml`**
 
-Nur die drei Angaben, dazu ein Kommentar, dass die Verbindung in der Netlify-Oberfläche entsteht und `noindex` unverändert bleibt.
+Only the three settings, plus a comment that the connection is made in the Netlify UI and `noindex` stays unchanged.
 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `npm test`
-Expected: PASS, 50 Tests.
+Expected: PASS, 50 tests.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add netlify.toml test/deployment.test.js
-git commit -m "feat: Netlify-Konfiguration"
+git commit -m "feat: Netlify configuration"
 ```
 
 ---
 
-### Task 6: Lizenz
+### Task 6: License
 
 **Files:**
 - Create: `LICENSE`
 - Test: `test/deployment.test.js`
 
 **Interfaces:**
-- Produces: `LICENSE` mit ISC-Text, `Copyright (c) 2026 Joachim Kliemann`
+- Produces: `LICENSE` with the ISC text, `Copyright (c) 2026 Joachim Kliemann`
 
 - [ ] **Step 1: Write the failing test**
 
 ```js
-test("LICENSE ist ISC wie in package.json", async () => {
-  const pkg = JSON.parse(await fs.readFile(`${wurzel}package.json`, "utf8"));
-  const text = await fs.readFile(`${wurzel}LICENSE`, "utf8");
+test("LICENSE is ISC as in package.json", async () => {
+  const pkg = JSON.parse(await fs.readFile(`${root}package.json`, "utf8"));
+  const text = await fs.readFile(`${root}LICENSE`, "utf8");
   assert.equal(pkg.license, "ISC");
   assert.match(text, /ISC License/);
   assert.match(text, /Copyright \(c\) 2026 Joachim Kliemann/);
@@ -433,91 +435,91 @@ Expected: FAIL — `ENOENT: LICENSE`.
 
 - [ ] **Step 3: Create `LICENSE`**
 
-Wortlaut der ISC-Lizenz (Standardtext), Rechteinhaber Joachim Kliemann, Jahr 2026.
+The ISC license text (standard wording), copyright holder Joachim Kliemann, year 2026.
 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `npm test`
-Expected: PASS, 51 Tests.
+Expected: PASS, 51 tests.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add LICENSE test/deployment.test.js
-git commit -m "docs: ISC-Lizenz"
+git commit -m "docs: ISC license"
 ```
 
 ---
 
-### Task 7: README neu schreiben
+### Task 7: Rewrite the README
 
 **Files:**
-- Modify: `README.md` (vollständig ersetzen)
+- Modify: `README.md` (replace completely)
 - Test: `test/deployment.test.js`
 
 **Interfaces:**
-- Consumes: Dateinamen und Variablen aus Task 1–6
+- Consumes: file names and variables from Tasks 1–6
 
 - [ ] **Step 1: Write the failing test**
 
 ```js
-test("README erklärt alle drei Wege, beide Repo-Varianten und noindex", async () => {
-  const text = await fs.readFile(`${wurzel}README.md`, "utf8");
-  for (const muss of [
+test("README explains all three options, both repo variants and noindex", async () => {
+  const text = await fs.readFile(`${root}README.md`, "utf8");
+  for (const required of [
     "deploy.env.example", "scripts/deploy.sh", "npm run deploy",
     ".github/workflows/deploy.yml", "netlify.toml",
-    "Öffentlich oder privat", "privates Repo", "noindex", "LICENSE",
-  ]) assert.ok(text.includes(muss), `README nennt ${muss} nicht`);
+    "Public or private", "private repo", "noindex", "LICENSE",
+  ]) assert.ok(text.includes(required), `README does not mention ${required}`);
 });
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `npm test`
-Expected: FAIL — fehlende Nennungen (`deploy.env.example`, `Öffentlich oder privat`, `LICENSE`).
+Expected: FAIL — missing mentions (`deploy.env.example`, `Public or private`, `LICENSE`).
 
-- [ ] **Step 3: README schreiben**
+- [ ] **Step 3: Write the README**
 
-Gliederung wie im Design, Kapitel 1–9. Pflichtinhalte je Kapitel: Was das ist (ein Absatz, öffentliche Vorlage, Link auf das Repo); Schnellstart (klonen, `npm install`, `npm run serve`); Album anlegen (bestehender Text, unverändert übernehmen); Lokal bauen; **Öffentlich oder privat** (Fotos in einem öffentlichen Repo sind öffentlich, auch in der History; privates Repo = Weg 1, Wege 2 und 3 entfallen); **Veröffentlichen** (Entscheidungstabelle, dann je Weg Voraussetzungen, Befehle, wo Zugangsdaten liegen, Fallstricke — inkl. `DEPLOY_DELETE=1`-Warnung und `deploy.env`-Vorlage); Bilddaten und GPS (bestehender Text); **Was `noindex` leistet und was nicht**; Tests, Projektstruktur, Design-Dokumente, Lizenz.
+Structure as in the design, chapters 1–9. Required content per chapter: what this is (one paragraph, public template, link to the repo); quick start (clone, `npm install`, `npm run serve`); creating an album (existing text, taken over unchanged); building locally; **Public or private** (photos in a public repo are public, including in the history; private repo = option 1, options 2 and 3 drop out); **Publishing** (decision table, then per option requirements, commands, where the credentials live, pitfalls — incl. the `DEPLOY_DELETE=1` warning and the `deploy.env` template); image metadata and GPS (existing text); **What `noindex` does and doesn't do**; tests, project structure, design documents, license.
 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `npm test`
-Expected: PASS, 52 Tests.
+Expected: PASS, 52 tests.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add README.md test/deployment.test.js
-git commit -m "docs: README mit Schnellstart, Repo-Sichtbarkeit und drei Deployment-Wegen"
+git commit -m "docs: README with quick start, repo visibility and three deployment options"
 ```
 
 ---
 
-### Task 8: Abschluss
+### Task 8: Wrap-up
 
 **Files:**
-- Modify: `docs/superpowers/specs/2026-11-26-deployment-design.md` (Status)
+- Modify: `docs/superpowers/specs/2026-11-26-deployment-design.md` (status)
 
-- [ ] **Step 1: Design-Doc auf „Umgesetzt" setzen**
+- [ ] **Step 1: Set the design doc to "implemented"**
 
-Status-Zeile ändern, darunter eine Zeile mit dem Datum.
+Change the status line, with the date below it.
 
-- [ ] **Step 2: Volle Verifikation**
+- [ ] **Step 2: Full verification**
 
 Run: `npm test && npm run build`
-Expected: alle Tests PASS, `_site/` entsteht, `_site/robots.txt` beginnt mit `User-agent: *` und `Disallow: /` (unverändert).
+Expected: all tests PASS, `_site/` is created, `_site/robots.txt` starts with `User-agent: *` and `Disallow: /` (unchanged).
 
-- [ ] **Step 3: Prüfen, dass keine Zugangsdaten im Repo liegen**
+- [ ] **Step 3: Check that no credentials are in the repo**
 
-Run: `git ls-files | grep -x "deploy.env"` (erwartet: keine Ausgabe) und `git log --all -p -S "DEPLOY_PASSWORD=" -- . ':!deploy.env.example' ':!test' | grep -c "DEPLOY_PASSWORD" || true` (erwartet: 0 Treffer außerhalb von Vorlage und Tests).
+Run: `git ls-files | grep -x "deploy.env"` (expected: no output) and `git log --all -p -S "DEPLOY_PASSWORD=" -- . ':!deploy.env.example' ':!test' | grep -c "DEPLOY_PASSWORD" || true` (expected: 0 hits outside the template and tests).
 
 - [ ] **Step 4: Push**
 
 ```bash
 git add docs/superpowers/specs/2026-11-26-deployment-design.md
-git commit -m "docs: Design zu Deployment und README als umgesetzt markiert"
+git commit -m "docs: mark deployment and README design as implemented"
 git push origin main
 ```
 
-Expected: Push erfolgreich; der Workflow „Veröffentlichen" startet und schlägt fehl, solange keine Repo-Secrets gesetzt sind — das ist erwartet und gehört in den Abschlussbericht (Hinweis: Secrets lassen sich nicht per Skript anlegen, nur in der GitHub-Oberfläche oder per `gh secret set`).
+Expected: push succeeds; the "Deploy" workflow starts and fails as long as no repo secrets are set — that is expected and belongs in the final report (note: secrets cannot be created by a script, only in the GitHub UI or via `gh secret set`).

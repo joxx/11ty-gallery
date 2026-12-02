@@ -1,5 +1,5 @@
-# Netlify baut bei jedem Push selbst; die Verbindung zum Repo entsteht in der
-# Netlify-Oberfläche, nicht hier. `noindex` bleibt unverändert.
+# Netlify builds on every push by itself; the connection to the repo is made
+# in the Netlify UI, not here. `noindex` stays unchanged.
 [build]
   command = "npm run build"
   publish = "_site"

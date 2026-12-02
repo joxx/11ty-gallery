@@ -6,25 +6,25 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
-const wurzel = new URL("..", import.meta.url).pathname;
+const root = new URL("..", import.meta.url).pathname;
 
-async function schluesselAusVorlage() {
-  const text = await fs.readFile(`${wurzel}deploy.env.example`, "utf8");
+async function keysFromTemplate() {
+  const text = await fs.readFile(`${root}deploy.env.example`, "utf8");
   return text
     .split("\n")
-    .filter((zeile) => zeile.trim() && !zeile.trimStart().startsWith("#"))
-    .map((zeile) => zeile.split("=")[0].trim());
+    .filter((line) => line.trim() && !line.trimStart().startsWith("#"))
+    .map((line) => line.split("=")[0].trim());
 }
 
-async function istIgnoriert(pfad) {
-  return run("git", ["check-ignore", "--no-index", "-q", pfad], { cwd: wurzel }).then(
+async function isIgnored(file) {
+  return run("git", ["check-ignore", "--no-index", "-q", file], { cwd: root }).then(
     () => true,
     () => false,
   );
 }
 
-test("deploy.env.example nennt alle elf Einstellungen", async () => {
-  assert.deepEqual(await schluesselAusVorlage(), [
+test("deploy.env.example lists all eleven settings", async () => {
+  assert.deepEqual(await keysFromTemplate(), [
     "DEPLOY_PROTOCOL",
     "DEPLOY_HOST",
     "DEPLOY_PORT",
@@ -39,137 +39,137 @@ test("deploy.env.example nennt alle elf Einstellungen", async () => {
   ]);
 });
 
-test("deploy.env ist ignoriert, deploy.env.example nicht", async () => {
-  assert.equal(await istIgnoriert("deploy.env"), true);
-  assert.equal(await istIgnoriert("deploy.env.example"), false);
+test("deploy.env is ignored, deploy.env.example is not", async () => {
+  assert.equal(await isIgnored("deploy.env"), true);
+  assert.equal(await isIgnored("deploy.env.example"), false);
 });
 
-const skript = `${wurzel}scripts/deploy.sh`;
+const script = `${root}scripts/deploy.sh`;
 
-function nurPflicht() {
+function requiredOnly() {
   return {
     PATH: process.env.PATH,
-    DEPLOY_HOST: "beispiel.test",
+    DEPLOY_HOST: "example.test",
     DEPLOY_USER: "u",
-    DEPLOY_PASSWORD: "geheim",
-    DEPLOY_PATH: "/htdocs/galerie",
+    DEPLOY_PASSWORD: "secret",
+    DEPLOY_PATH: "/htdocs/gallery",
     DEPLOY_SOURCE: "test/fixtures/site",
   };
 }
 
-async function fehlschlag(argumente, env) {
-  return run(skript, argumente, { env }).then(
+async function failure(args, env) {
+  return run(script, args, { env }).then(
     () => null,
-    (fehler) => fehler,
+    (error) => error,
   );
 }
 
-test("deploy.sh ist ausführbar und syntaktisch gültig", async () => {
-  const { mode } = await fs.stat(skript);
+test("deploy.sh is executable and syntactically valid", async () => {
+  const { mode } = await fs.stat(script);
   assert.notEqual(mode & 0o111, 0);
-  await run("bash", ["-n", skript]);
+  await run("bash", ["-n", script]);
 });
 
-test("deploy.sh liest keine Einstellung, die in der Vorlage fehlt", async () => {
-  const text = await fs.readFile(skript, "utf8");
-  const benutzt = [...new Set([...text.matchAll(/\$\{?(DEPLOY_[A-Z_]+)/g)].map((m) => m[1]))];
-  assert.deepEqual(benutzt.sort(), (await schluesselAusVorlage()).sort());
+test("deploy.sh reads no setting that is missing from the template", async () => {
+  const text = await fs.readFile(script, "utf8");
+  const used = [...new Set([...text.matchAll(/\$\{?(DEPLOY_[A-Z_]+)/g)].map((m) => m[1]))];
+  assert.deepEqual(used.sort(), (await keysFromTemplate()).sort());
 });
 
-test("fehlende Pflichtangabe bricht mit klarer Meldung ab", async () => {
-  const fehler = await fehlschlag([], { PATH: process.env.PATH, DEPLOY_ENV_FILE: "/dev/null" });
-  assert.notEqual(fehler, null);
-  assert.match(fehler.stderr, /DEPLOY_HOST/);
-  assert.match(fehler.stderr, /fehlt/);
+test("a missing required setting aborts with a clear message", async () => {
+  const error = await failure([], { PATH: process.env.PATH, DEPLOY_ENV_FILE: "/dev/null" });
+  assert.notEqual(error, null);
+  assert.match(error.stderr, /DEPLOY_HOST/);
+  assert.match(error.stderr, /is missing/);
 });
 
-test("unbekanntes Protokoll wird benannt", async () => {
-  const fehler = await fehlschlag([], {
-    ...nurPflicht(),
+test("an unknown protocol is named", async () => {
+  const error = await failure([], {
+    ...requiredOnly(),
     DEPLOY_ENV_FILE: "/dev/null",
     DEPLOY_PROTOCOL: "gopher",
   });
-  assert.match(fehler.stderr, /gopher/);
-  assert.match(fehler.stderr, /sftp/);
+  assert.match(error.stderr, /gopher/);
+  assert.match(error.stderr, /sftp/);
 });
 
-test("Umgebungsvariable schlägt deploy.env, Passwort wird nie ausgegeben", async () => {
-  const ordner = await fs.mkdtemp(`${os.tmpdir()}/deploy-`);
-  const datei = `${ordner}/env`;
-  await fs.writeFile(datei, "DEPLOY_HOST=aus-der-datei\nDEPLOY_PASSWORD=aus-der-datei\n");
-  const { stdout } = await run(skript, ["--print-config"], {
-    env: { ...nurPflicht(), DEPLOY_ENV_FILE: datei, DEPLOY_HOST: "aus-der-umgebung" },
+test("environment variable beats deploy.env, password is never printed", async () => {
+  const dir = await fs.mkdtemp(`${os.tmpdir()}/deploy-`);
+  const file = `${dir}/env`;
+  await fs.writeFile(file, "DEPLOY_HOST=from-file\nDEPLOY_PASSWORD=from-file\n");
+  const { stdout } = await run(script, ["--print-config"], {
+    env: { ...requiredOnly(), DEPLOY_ENV_FILE: file, DEPLOY_HOST: "from-environment" },
   });
-  assert.match(stdout, /aus-der-umgebung/);
-  assert.doesNotMatch(stdout, /aus-der-datei/);
+  assert.match(stdout, /from-environment/);
+  assert.doesNotMatch(stdout, /from-file/);
   assert.match(stdout, /DEPLOY_PASSWORD=\*\*\*/);
-  assert.doesNotMatch(stdout, /geheim/);
+  assert.doesNotMatch(stdout, /secret/);
 });
 
-test("Pfad mit Leerzeichen bleibt ein Argument", async () => {
-  const { stdout } = await run(skript, ["--print-config"], {
-    env: { ...nurPflicht(), DEPLOY_ENV_FILE: "/dev/null", DEPLOY_PATH: "/htdocs/Meine Fotos" },
+test("a path with spaces stays one argument", async () => {
+  const { stdout } = await run(script, ["--print-config"], {
+    env: { ...requiredOnly(), DEPLOY_ENV_FILE: "/dev/null", DEPLOY_PATH: "/htdocs/My Photos" },
   });
-  assert.match(stdout, /DEPLOY_PATH="\/htdocs\/Meine Fotos"/);
+  assert.match(stdout, /DEPLOY_PATH="\/htdocs\/My Photos"/);
 });
 
-test("lftp wird benannt, wenn es fehlt", async () => {
-  const fehler = await fehlschlag([], {
-    ...nurPflicht(),
+test("lftp is named when it is missing", async () => {
+  const error = await failure([], {
+    ...requiredOnly(),
     DEPLOY_ENV_FILE: "/dev/null",
-    LFTP_BIN: "/nicht/vorhanden/lftp",
+    LFTP_BIN: "/does/not/exist/lftp",
   });
-  assert.match(fehler.stderr, /lftp fehlt/);
-  assert.match(fehler.stderr, /brew install lftp/);
+  assert.match(error.stderr, /lftp is missing/);
+  assert.match(error.stderr, /brew install lftp/);
 });
 
-test("--dry-run löscht nichts und nennt den Trockenlauf", async () => {
-  const ohne = await run(skript, ["--print-config"], {
-    env: { ...nurPflicht(), DEPLOY_ENV_FILE: "/dev/null" },
+test("--dry-run deletes nothing and mentions the dry run", async () => {
+  const without = await run(script, ["--print-config"], {
+    env: { ...requiredOnly(), DEPLOY_ENV_FILE: "/dev/null" },
   }).then((r) => r.stdout);
-  assert.doesNotMatch(ohne, /--delete/);
+  assert.doesNotMatch(without, /--delete/);
 
-  const mit = await run(skript, ["--dry-run", "--print-config"], {
-    env: { ...nurPflicht(), DEPLOY_ENV_FILE: "/dev/null", DEPLOY_DELETE: "1" },
+  const withDelete = await run(script, ["--dry-run", "--print-config"], {
+    env: { ...requiredOnly(), DEPLOY_ENV_FILE: "/dev/null", DEPLOY_DELETE: "1" },
   }).then((r) => r.stdout);
-  assert.match(mit, /Trockenlauf/);
-  assert.match(mit, /--dry-run/);
-  assert.match(mit, /--delete/);
+  assert.match(withDelete, /Dry run/);
+  assert.match(withDelete, /--dry-run/);
+  assert.match(withDelete, /--delete/);
 });
 
-async function fakeLftp(rumpf) {
-  const ordner = await fs.mkdtemp(`${os.tmpdir()}/lftp-`);
-  const datei = `${ordner}/lftp`;
-  await fs.writeFile(datei, `#!/bin/bash\n${rumpf}\n`);
-  await fs.chmod(datei, 0o755);
-  return datei;
+async function fakeLftp(body) {
+  const dir = await fs.mkdtemp(`${os.tmpdir()}/lftp-`);
+  const file = `${dir}/lftp`;
+  await fs.writeFile(file, `#!/bin/bash\n${body}\n`);
+  await fs.chmod(file, 0o755);
+  return file;
 }
 
-test("bricht ab, wenn lftp nicht antwortet", async () => {
+test("aborts when lftp does not respond", async () => {
   const lftp = await fakeLftp("exec sleep 30");
-  const startn = Date.now();
-  const fehler = await fehlschlag([], {
-    ...nurPflicht(),
+  const started = Date.now();
+  const error = await failure([], {
+    ...requiredOnly(),
     DEPLOY_ENV_FILE: "/dev/null",
     LFTP_BIN: lftp,
     DEPLOY_TIMEOUT: "1",
   });
-  assert.match(fehler.stderr, /Zeitüberschreitung/);
-  assert.ok(Date.now() - startn < 15000, "Wächter hat nicht abgebrochen");
+  assert.match(error.stderr, /timed out/);
+  assert.ok(Date.now() - started < 15000, "watchdog did not abort");
 });
 
-test("gibt den Exit-Code von lftp weiter", async () => {
+test("passes on the exit code of lftp", async () => {
   const lftp = await fakeLftp("exit 4");
-  const fehler = await fehlschlag([], {
-    ...nurPflicht(),
+  const error = await failure([], {
+    ...requiredOnly(),
     DEPLOY_ENV_FILE: "/dev/null",
     LFTP_BIN: lftp,
   });
-  assert.equal(fehler.code, 4);
+  assert.equal(error.code, 4);
 });
 
-test("Workflow testet vor dem Veröffentlichen und cached die Bilder", async () => {
-  const text = await fs.readFile(`${wurzel}.github/workflows/deploy.yml`, "utf8");
+test("workflow tests before deploying and caches the images", async () => {
+  const text = await fs.readFile(`${root}.github/workflows/deploy.yml`, "utf8");
   assert.ok(text.indexOf("npm test") < text.indexOf("scripts/deploy.sh"));
   assert.ok(text.indexOf("actions/cache") < text.indexOf("npm run build"));
   for (const name of ["DEPLOY_HOST", "DEPLOY_USER", "DEPLOY_PASSWORD", "DEPLOY_PATH"]) {
@@ -177,33 +177,33 @@ test("Workflow testet vor dem Veröffentlichen und cached die Bilder", async () 
   }
 });
 
-test("Workflow nutzt keine Actions von Dritten", async () => {
-  const text = await fs.readFile(`${wurzel}.github/workflows/deploy.yml`, "utf8");
-  const genutzt = [...text.matchAll(/uses:\s*(\S+)/g)].map((treffer) => treffer[1]);
-  assert.ok(genutzt.length > 0);
-  for (const aktion of genutzt) {
-    assert.match(aktion, /^actions\/(checkout|setup-node|cache)@v4$/);
+test("workflow uses no third-party actions", async () => {
+  const text = await fs.readFile(`${root}.github/workflows/deploy.yml`, "utf8");
+  const used = [...text.matchAll(/uses:\s*(\S+)/g)].map((match) => match[1]);
+  assert.ok(used.length > 0);
+  for (const action of used) {
+    assert.match(action, /^actions\/(checkout|setup-node|cache)@v4$/);
   }
 });
 
-test("netlify.toml baut mit npm run build und veröffentlicht _site", async () => {
-  const text = await fs.readFile(`${wurzel}netlify.toml`, "utf8");
+test("netlify.toml builds with npm run build and publishes _site", async () => {
+  const text = await fs.readFile(`${root}netlify.toml`, "utf8");
   assert.match(text, /command\s*=\s*"npm run build"/);
   assert.match(text, /publish\s*=\s*"_site"/);
 });
 
-test("LICENSE ist ISC wie in package.json", async () => {
-  const pkg = JSON.parse(await fs.readFile(`${wurzel}package.json`, "utf8"));
-  const text = await fs.readFile(`${wurzel}LICENSE`, "utf8");
+test("LICENSE is ISC as in package.json", async () => {
+  const pkg = JSON.parse(await fs.readFile(`${root}package.json`, "utf8"));
+  const text = await fs.readFile(`${root}LICENSE`, "utf8");
   assert.equal(pkg.license, "ISC");
   assert.match(text, /ISC License/);
   assert.match(text, /Copyright \(c\) 2026 Joachim Kliemann/);
   assert.match(text, /THE SOFTWARE IS PROVIDED "AS IS"/);
 });
 
-test("README erklärt alle drei Wege, beide Repo-Varianten und noindex", async () => {
-  const text = await fs.readFile(`${wurzel}README.md`, "utf8");
-  for (const muss of [
+test("README explains all three options, both repo variants and noindex", async () => {
+  const text = await fs.readFile(`${root}README.md`, "utf8");
+  for (const required of [
     "deploy.env.example",
     "scripts/deploy.sh",
     "npm run deploy",
@@ -214,42 +214,42 @@ test("README erklärt alle drei Wege, beide Repo-Varianten und noindex", async (
     "noindex",
     "LICENSE",
   ]) {
-    assert.ok(text.includes(muss), `README nennt ${muss} nicht`);
+    assert.ok(text.includes(required), `README does not mention ${required}`);
   }
 });
 
-test("deploy.env ohne Zeilenumbruch am Ende wird vollständig gelesen", async () => {
-  const ordner = await fs.mkdtemp(`${os.tmpdir()}/deploy-`);
-  const datei = `${ordner}/env`;
+test("deploy.env without a trailing newline is read completely", async () => {
+  const dir = await fs.mkdtemp(`${os.tmpdir()}/deploy-`);
+  const file = `${dir}/env`;
   await fs.writeFile(
-    datei,
-    "DEPLOY_HOST=ohne-newline\nDEPLOY_USER=u\nDEPLOY_PASSWORD=p\nDEPLOY_PATH=/x",
+    file,
+    "DEPLOY_HOST=no-newline\nDEPLOY_USER=u\nDEPLOY_PASSWORD=p\nDEPLOY_PATH=/x",
   );
-  const { stdout } = await run(skript, ["--print-config"], {
-    env: { PATH: process.env.PATH, DEPLOY_ENV_FILE: datei },
+  const { stdout } = await run(script, ["--print-config"], {
+    env: { PATH: process.env.PATH, DEPLOY_ENV_FILE: file },
   });
-  assert.match(stdout, /DEPLOY_HOST="ohne-newline"/);
+  assert.match(stdout, /DEPLOY_HOST="no-newline"/);
   assert.match(stdout, /DEPLOY_PATH="\/x"/);
 });
 
-test("DEPLOY_PATH ohne führenden Schrägstrich wird ergänzt", async () => {
-  const { stdout } = await run(skript, ["--print-config"], {
-    env: { ...nurPflicht(), DEPLOY_ENV_FILE: "/dev/null", DEPLOY_PATH: "htdocs/galerie" },
+test("DEPLOY_PATH without a leading slash gets one", async () => {
+  const { stdout } = await run(script, ["--print-config"], {
+    env: { ...requiredOnly(), DEPLOY_ENV_FILE: "/dev/null", DEPLOY_PATH: "htdocs/gallery" },
   });
-  assert.match(stdout, /DEPLOY_PATH="\/htdocs\/galerie"/);
-  assert.match(stdout, /sftp:\/\/beispiel\.test:22\/htdocs\/galerie/);
+  assert.match(stdout, /DEPLOY_PATH="\/htdocs\/gallery"/);
+  assert.match(stdout, /sftp:\/\/example\.test:22\/htdocs\/gallery/);
 });
 
-test("--print-config kommt ohne gebauten Ordner aus", async () => {
-  const { stdout } = await run(skript, ["--print-config"], {
-    env: { ...nurPflicht(), DEPLOY_ENV_FILE: "/dev/null", DEPLOY_SOURCE: "/nicht/vorhanden" },
+test("--print-config works without a built folder", async () => {
+  const { stdout } = await run(script, ["--print-config"], {
+    env: { ...requiredOnly(), DEPLOY_ENV_FILE: "/dev/null", DEPLOY_SOURCE: "/does/not/exist" },
   });
-  assert.match(stdout, /DEPLOY_SOURCE="\/nicht\/vorhanden"/);
+  assert.match(stdout, /DEPLOY_SOURCE="\/does\/not\/exist"/);
 
-  const fehler = await fehlschlag([], {
-    ...nurPflicht(),
+  const error = await failure([], {
+    ...requiredOnly(),
     DEPLOY_ENV_FILE: "/dev/null",
-    DEPLOY_SOURCE: "/nicht/vorhanden",
+    DEPLOY_SOURCE: "/does/not/exist",
   });
-  assert.match(fehler.stderr, /Quelle \/nicht\/vorhanden fehlt/);
+  assert.match(error.stderr, /source \/does\/not\/exist is missing/);
 });

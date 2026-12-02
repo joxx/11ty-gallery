@@ -1,0 +1,12 @@
+<ul class="grid">
+  {% for photo in album.photos %}
+  <li>
+    <figure>
+      <a href="{{ photo.href }}">
+        {{ buildPicture(photo.image, { sizes: "(min-width: 64rem) 20rem, (min-width: 40rem) 45vw, 90vw", alt: photo.alt, loading: "eager" if loop.first else "lazy", fetchPriority: "high" if loop.first else "auto" }) | safe }}
+      </a>
+      {% if photo.caption %}<figcaption>{{ photo.caption }}</figcaption>{% endif %}
+    </figure>
+  </li>
+  {% endfor %}
+</ul>

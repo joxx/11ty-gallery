@@ -6,8 +6,8 @@ _site/
 # macOS
 .DS_Store
 
-# lokales Spielmaterial, keine Alben für das Repo
+# local test material, not albums for the repo
 src/photos/preview/
 
-# echte Zugangsdaten
+# real credentials
 deploy.env

@@ -7,8 +7,8 @@ export async function buildSite({ photosDir, outDir }) {
   await run("npx", ["@11ty/eleventy", "--input=src", `--output=${outDir}`], {
     env: {
       ...process.env,
-      GALERIE_PHOTOS_DIR: photosDir,
-      GALERIE_IMG_OUTPUT_DIR: `${outDir}/img`,
+      GALLERY_PHOTOS_DIR: photosDir,
+      GALLERY_IMG_OUTPUT_DIR: `${outDir}/img`,
     },
   });
 }

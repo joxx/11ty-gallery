@@ -1,0 +1,21 @@
+---
+layout: base.njk
+pagination:
+  data: photos
+  size: 1
+  alias: photo
+permalink: "{{ photo.href }}"
+---
+<article class="photo">
+  <h1>{{ photo.caption or photo.alt }}</h1>
+  <figure class="photo-image">
+    {{ buildPicture(photo.image, { sizes: "(min-width: 64rem) 60rem, 92vw", alt: photo.alt, loading: "eager" }) | safe }}
+    {% if photo.caption %}<figcaption>{{ photo.caption }}</figcaption>{% endif %}
+  </figure>
+  {% if photo.exif | length %}{% include "exif.njk" %}{% endif %}
+  <p class="back"><a href="/albums/{{ photo.albumSlug }}/">Back to album</a></p>
+  <nav class="pager" aria-label="More photos">
+    {% if photo.prevHref %}<a href="{{ photo.prevHref }}" rel="prev">{{ photo.prevLabel }}</a>{% endif %}
+    {% if photo.nextHref %}<a href="{{ photo.nextHref }}" rel="next">{{ photo.nextLabel }}</a>{% endif %}
+  </nav>
+</article>

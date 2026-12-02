@@ -1,4 +1,4 @@
-import { assertTemplatesDoNotUseGps, buildPicture } from "./src/_lib/galerie.js";
+import { assertTemplatesDoNotUseGps, buildPicture } from "./src/_lib/gallery.js";
 
 export default function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy("src/assets");

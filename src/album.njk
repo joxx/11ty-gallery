@@ -4,8 +4,8 @@ pagination:
   data: albums
   size: 1
   alias: album
-permalink: "/alben/{{ album.slug }}/"
+permalink: "/albums/{{ album.slug }}/"
 ---
 <h1>{{ album.title }}</h1>
-{% if album.description %}<p class="alben-beschreibung">{{ album.description }}</p>{% endif %}
-{% include "raster.njk" %}
+{% if album.description %}<p class="album-description">{{ album.description }}</p>{% endif %}
+{% include "grid.njk" %}

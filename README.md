@@ -5,9 +5,6 @@ an album; a new folder automatically becomes a new album page on the next
 build. The photos are displayed, not managed: no CMS, no uploads through the
 site, no database.
 
-The generated site itself is in German (`<html lang="de">`, German fallback
-alt texts and labels).
-
 This repository is public and meant as a template: code, documentation and
 working examples of three ways to publish the finished site. If you turn it
 into your own gallery, read [Public or private](#public-or-private) first — it
@@ -61,8 +58,8 @@ src/photos/summer-2024/
 `alt` is the alternative text for screen readers, `caption` the visible
 caption. If an entry is missing, the alt text is derived from a descriptive
 file name (`beach-low-tide.jpg` → "Beach low tide"). For camera names like
-`IMG_1234` or plain numbers it reads "Foto 3 von 47 im Album Summer 2024"
-("Photo 3 of 47 in album …") — it never guesses.
+`IMG_1234` or plain numbers it reads "Photo 3 of 47 in album Summer 2024" — it
+never guesses.
 
 ## Building and previewing locally
 
@@ -221,11 +218,11 @@ that the README names all three options.
 
 ```
 eleventy.config.js            configuration, template globals, GPS check
-src/_lib/galerie.js           scan folders, read EXIF, generate image variants
+src/_lib/gallery.js           scan folders, read EXIF, generate image variants
 src/_data/                    albums and photos as template data
 src/index.njk                 album overview
 src/album.njk                 one page per album
-src/foto.njk                  one page per photo
+src/photo.njk                 one page per photo
 src/assets/style.css          all the CSS
 scripts/deploy.sh             publishing via SFTP, FTP or FTPS
 deploy.env.example            template for the credentials

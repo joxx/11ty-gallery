@@ -1,7 +1,7 @@
 export default {
-  seitentitel: (data) => {
+  pageTitle: (data) => {
     if (data.album) return data.album.title;
-    if (data.foto) return data.foto.caption || data.foto.alt;
+    if (data.photo) return data.photo.caption || data.photo.alt;
     return null;
   },
 };

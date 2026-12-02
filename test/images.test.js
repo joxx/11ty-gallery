@@ -4,10 +4,10 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { makePhoto } from "./helpers/fixtures.js";
-import { buildImageMetadata, buildPicture } from "../src/_lib/galerie.js";
+import { buildImageMetadata, buildPicture } from "../src/_lib/gallery.js";
 
-test("erzeugt avif, webp und jpeg in vier Breiten", async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "bilder-"));
+test("generates avif, webp and jpeg in four widths", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "images-"));
   const file = await makePhoto(dir, "001.jpg", { width: 2000, height: 1400 });
   const meta = await buildImageMetadata(file, path.join(dir, "out"));
   assert.deepEqual(Object.keys(meta).sort(), ["avif", "jpeg", "webp"]);
@@ -19,24 +19,24 @@ test("erzeugt avif, webp und jpeg in vier Breiten", async () => {
   }
 });
 
-test("picture-Markup enthält Quellen, Maße, sizes und alt", async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "bilder-"));
+test("picture markup contains sources, dimensions, sizes and alt", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "images-"));
   const file = await makePhoto(dir, "001.jpg");
   const meta = await buildImageMetadata(file, path.join(dir, "out"));
-  const html = buildPicture(meta, { sizes: "(min-width: 40rem) 45vw, 90vw", alt: "Strand bei Ebbe" });
+  const html = buildPicture(meta, { sizes: "(min-width: 40rem) 45vw, 90vw", alt: "Beach at low tide" });
   assert.match(html, /^<picture>/);
   assert.match(html, /type="image\/avif"/);
   assert.match(html, /type="image\/webp"/);
   assert.match(html, /<img[^>]*src="[^"]*\.jpeg"/);
   assert.match(html, /sizes="\(min-width: 40rem\) 45vw, 90vw"/);
-  assert.match(html, /alt="Strand bei Ebbe"/);
+  assert.match(html, /alt="Beach at low tide"/);
   assert.match(html, /width="\d+"/);
   assert.match(html, /height="\d+"/);
   assert.match(html, /src="\/img\//);
 });
 
-test("loading und fetchpriority landen nur auf dem img", async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "bilder-"));
+test("loading and fetchpriority end up only on the img", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "images-"));
   const meta = await buildImageMetadata(await makePhoto(dir, "001.jpg"), path.join(dir, "out"));
   const html = buildPicture(meta, { sizes: "90vw", alt: "x", loading: "eager", fetchPriority: "high" });
   assert.match(html, /<img[^>]*loading="eager"/);

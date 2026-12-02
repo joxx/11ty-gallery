@@ -1,4 +1,4 @@
-name: Veröffentlichen
+name: Deploy
 
 on:
   push:
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  veroeffentlichen:
+  deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,22 +28,22 @@ jobs:
       - name: Tests
         run: npm test
 
-      - name: Bild-Cache
+      - name: Image cache
         uses: actions/cache@v4
         with:
           path: .cache/eleventy-img
           key: eleventy-img-${{ runner.os }}-${{ hashFiles('src/photos/**') }}
           restore-keys: eleventy-img-${{ runner.os }}-
 
-      - name: Bauen
+      - name: Build
         run: npm run build
 
-      - name: lftp installieren
+      - name: Install lftp
         run: |
           sudo apt-get update
           sudo apt-get install -y lftp
 
-      - name: Hochladen
+      - name: Upload
         run: ./scripts/deploy.sh
         env:
           DEPLOY_PROTOCOL: ${{ secrets.DEPLOY_PROTOCOL }}

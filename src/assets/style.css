@@ -1,22 +1,22 @@
 :root {
-  --farbe-text: #1c1c1a;
-  --farbe-hintergrund: #fbf9f6;
-  --farbe-gedaempft: #57544e;
-  --farbe-rahmen: #d8d3ca;
-  --farbe-fokus: #0b5cad;
-  --abstand: clamp(0.75rem, 2vw, 1.5rem);
-  --raster-min: 15rem;
-  --breite: 72rem;
-  --trefferflaeche: 44px;
+  --color-text: #1c1c1a;
+  --color-background: #fbf9f6;
+  --color-muted: #57544e;
+  --color-border: #d8d3ca;
+  --color-focus: #0b5cad;
+  --space: clamp(0.75rem, 2vw, 1.5rem);
+  --grid-min: 15rem;
+  --max-width: 72rem;
+  --tap-target: 44px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --farbe-text: #ece9e4;
-    --farbe-hintergrund: #16151a;
-    --farbe-gedaempft: #b8b2a9;
-    --farbe-rahmen: #34313a;
-    --farbe-fokus: #8ab4f8;
+    --color-text: #ece9e4;
+    --color-background: #16151a;
+    --color-muted: #b8b2a9;
+    --color-border: #34313a;
+    --color-focus: #8ab4f8;
   }
 }
 
@@ -28,26 +28,26 @@
 
 body {
   margin: 0;
-  background: var(--farbe-hintergrund);
-  color: var(--farbe-text);
+  background: var(--color-background);
+  color: var(--color-text);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.5;
 }
 
-.kopf,
+.site-header,
 main,
-.nachbarn {
-  max-width: var(--breite);
+.pager {
+  max-width: var(--max-width);
   margin-inline: auto;
-  padding-inline: var(--abstand);
+  padding-inline: var(--space);
 }
 
-.kopf {
-  padding-block: var(--abstand);
-  border-block-end: 1px solid var(--farbe-rahmen);
+.site-header {
+  padding-block: var(--space);
+  border-block-end: 1px solid var(--color-border);
 }
 
-.kopf a {
+.site-header a {
   font-weight: 600;
   text-decoration: none;
 }
@@ -56,8 +56,8 @@ main,
   position: absolute;
   inset-inline-start: -100vw;
   top: 0;
-  background: var(--farbe-text);
-  color: var(--farbe-hintergrund);
+  background: var(--color-text);
+  color: var(--color-background);
   padding: 0.75rem 1rem;
   z-index: 10;
 }
@@ -67,7 +67,7 @@ main,
 }
 
 :focus-visible {
-  outline: 3px solid var(--farbe-fokus);
+  outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }
 
@@ -85,49 +85,49 @@ img {
 h1 {
   font-size: clamp(1.5rem, 1rem + 2vw, 2.25rem);
   line-height: 1.2;
-  margin-block: var(--abstand) calc(var(--abstand) / 2);
+  margin-block: var(--space) calc(var(--space) / 2);
 }
 
-.alben,
-.raster {
+.albums,
+.grid {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--raster-min), 1fr));
-  gap: var(--abstand);
+  grid-template-columns: repeat(auto-fill, minmax(var(--grid-min), 1fr));
+  gap: var(--space);
 }
 
-.alben a,
-.raster a {
+.albums a,
+.grid a {
   display: block;
-  min-height: var(--trefferflaeche);
+  min-height: var(--tap-target);
   text-decoration: none;
 }
 
-.raster figure {
+.grid figure {
   margin: 0;
 }
 
-.raster img {
+.grid img {
   border-radius: 2px;
-  border: 1px solid var(--farbe-rahmen);
+  border: 1px solid var(--color-border);
 }
 
-.alben-titel {
+.album-title {
   display: block;
   font-weight: 600;
   margin-block-start: 0.5rem;
 }
 
-.alben-anzahl,
-.alben-beschreibung,
+.album-count,
+.album-description,
 figcaption {
-  color: var(--farbe-gedaempft);
+  color: var(--color-muted);
   font-size: 0.9375rem;
 }
 
-.alben-anzahl {
+.album-count {
   display: block;
 }
 
@@ -135,7 +135,7 @@ figcaption {
   margin-block-start: 0.35rem;
 }
 
-.foto-bild {
+.photo-image {
   margin: 0;
 }
 
@@ -143,33 +143,33 @@ figcaption {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 0.15rem 1rem;
-  margin-block: var(--abstand);
-  color: var(--farbe-text);
+  margin-block: var(--space);
+  color: var(--color-text);
 }
 
 .exif dt {
-  color: var(--farbe-gedaempft);
+  color: var(--color-muted);
 }
 
 .exif dd {
   margin: 0;
 }
 
-.zurueck a,
-.nachbarn a {
+.back a,
+.pager a {
   display: inline-flex;
   align-items: center;
-  min-height: var(--trefferflaeche);
+  min-height: var(--tap-target);
 }
 
-.nachbarn {
+.pager {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--abstand);
+  gap: var(--space);
   padding-inline: 0;
-  margin-block: var(--abstand);
-  border-block-start: 1px solid var(--farbe-rahmen);
-  padding-block-start: var(--abstand);
+  margin-block: var(--space);
+  border-block-start: 1px solid var(--color-border);
+  padding-block-start: var(--space);
 }
 
 @media (prefers-reduced-motion: no-preference) {
