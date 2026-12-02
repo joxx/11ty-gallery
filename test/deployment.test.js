@@ -209,8 +209,8 @@ test("README erklärt alle drei Wege, beide Repo-Varianten und noindex", async (
     "npm run deploy",
     ".github/workflows/deploy.yml",
     "netlify.toml",
-    "Öffentlich oder privat",
-    "privates Repo",
+    "Public or private",
+    "private repo",
     "noindex",
     "LICENSE",
   ]) {
